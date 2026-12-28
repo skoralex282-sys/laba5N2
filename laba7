@@ -1,0 +1,100 @@
+#include <iostream>
+#include <string>
+#include <vector>
+#include <windows.h>
+
+using namespace std;
+
+const int DISCIPLINES_COUNT = 4; // не меньшк 4 дисциплин
+
+struct Discipline {
+    string name;
+    int grade = 0; // 2, 3, 4 или 5
+};
+
+struct Student {
+    string fio;
+    Discipline disciplines[DISCIPLINES_COUNT];
+};
+
+int main() {
+    SetConsoleCP(1251);
+    SetConsoleOutputCP(1251);
+
+    int n = 0;
+
+    // Ввод количества студентов 
+    while (true) {
+        cout << "Введите количество студентов в группе: ";
+        cin >> n;
+
+        if (cin && n > 0) {
+            cin.ignore(1000, '\n');
+            break;
+        }
+
+        cout << "Ошибка! Введите целое положительное число.\n";
+        cin.clear();
+        cin.ignore(1000, '\n');
+    }
+
+    
+    Student* group = new Student[n];
+
+    // ввод данных о студентах и оценках
+    for (int i = 0; i < n; i++) {
+        cout << "\nСтудент [" << i + 1 << "]\n";
+        cout << "Ф.И.О.: ";
+        getline(cin, group[i].fio);
+
+        for (int j = 0; j < DISCIPLINES_COUNT; j++) {
+            cout << "Название дисциплины [" << j + 1 << "]: ";
+            getline(cin, group[i].disciplines[j].name);
+
+            while (true) {
+                cout << "Оценка (2..5): ";
+                cin >> group[i].disciplines[j].grade;
+
+                if (cin && group[i].disciplines[j].grade >= 2 && group[i].disciplines[j].grade <= 5) {
+                    cin.ignore(1000, '\n');
+                    break;
+                }
+
+                cout << "Ошибка! Введите оценку от 2 до 5.\n";
+                cin.clear();
+                cin.ignore(1000, '\n');
+            }
+        }
+    }
+
+    // сколько ст. сдали на 4 и 5 + их Фио
+    vector<string> students45;
+    for (int i = 0; i < n; i++) {
+        bool only45 = true;
+
+        for (int j = 0; j < DISCIPLINES_COUNT; j++) {
+            if (group[i].disciplines[j].grade < 4) {
+                only45 = false;
+                break;
+            }
+        }
+
+        if (only45) {
+            students45.push_back(group[i].fio);
+        }
+    }
+
+    cout << "\nКоличество студентов, сдавших сессию на «4» и «5»: " << students45.size() << "\n";
+    if (!students45.empty()) {
+        cout << "Список студентов:\n";
+        for (size_t i = 0; i < students45.size(); i++) {
+            cout << i + 1 << ". " << students45[i] << "\n";
+        }
+    }
+    else {
+        cout << "Таких студентов нет.\n";
+    }
+    delete[] group;
+
+    return 0;
+}
