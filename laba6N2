@@ -1,0 +1,71 @@
+#include <iostream>
+
+using namespace std;
+
+int main() {
+    setlocale(LC_ALL, "RU");
+
+    int n = 0;
+
+    
+    while (true) {
+        cout << "Введите размер массива n: ";
+        cin >> n;
+
+        if (cin && n > 0) {
+            cin.ignore(1000, '\n');
+            break;
+        }
+
+        cout << "Ошибка! Введите целое положительное число.\n";
+        cin.clear();
+        cin.ignore(1000, '\n');
+    }
+
+    // Выделение динамического массива
+    int* a = new int[n];
+
+    cout << "Введите " << n << " целых чисел:\n";
+    for (int i = 0; i < n; i++) {
+        while (true) {
+            cout << "a[" << i + 1 << "]: ";
+            cin >> *(a + i);
+
+            if (cin) {
+                cin.ignore(1000, '\n');
+                break;
+            }
+
+            cout << "Ошибка! Введите целое число.\n";
+            cin.clear();
+            cin.ignore(1000, '\n');
+        }
+    }
+
+    // Перестановка: сначала все отрицательные,потом все неотрицательные
+    // с сохранением порядка 
+    int pos = 0; 
+    for (int i = 0; i < n; i++) {
+        if (*(a + i) < 0) {
+            int temp = *(a + i);
+            // сдвигаем неотрицательные элементы вправо на 1
+            for (int j = i; j > pos; j--) {
+                *(a + j) = *(a + j - 1);
+            }
+            *(a + pos) = temp;
+            pos++;
+        }
+    }
+
+    // Вывод через указатель
+    cout << "\nМассив после перестановки:\n";
+    for (int i = 0; i < n; i++) {
+        cout << *(a + i) << " ";
+    }
+    
+
+   
+    delete[] a;
+
+    return 0;
+}
