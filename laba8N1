@@ -1,0 +1,360 @@
+#include <iostream>
+#include <fstream>
+#include <cstring>
+#include <locale.h>
+
+using namespace std;
+
+struct Teacher {
+    int id;
+    char fio[21];
+    char role[25];
+    char degree[21];
+    int dept;
+};
+
+struct Dept {
+    int dept;
+    char name[36];
+};
+
+struct Merged {
+    int id;
+    char fio[21];
+    char role[25];
+    char degree[21];
+    char deptName[36];
+};
+
+void copyField(char* dst, int size, const char* src) {
+    strncpy_s(dst, size, src, _TRUNCATE);
+}
+
+bool isDoctor(const char* deg) {
+    return strstr(deg, "д.") != nullptr || strstr(deg, "доктор") != nullptr;
+}
+
+void showMerged(const Merged& m) {
+    cout << m.id << " | " << m.fio << " | " << m.role << " | " << m.degree << " | " << m.deptName << "\n";
+}
+
+void buildBinariesFromData(const char* txtFile, const char* tBin, const char* dBin) {
+    ifstream fin(txtFile);
+    ofstream foutT(tBin, ios::binary | ios::trunc);
+    ofstream foutD(dBin, ios::binary | ios::trunc);
+
+    char line[256];
+    int mode = 0;
+
+    while (fin.getline(line, 256)) {
+        if (line[0] == '\0') continue;
+        if (strcmp(line, "[TEACHERS]") == 0) { mode = 1; continue; }
+        if (strcmp(line, "[DEPARTMENTS]") == 0) { mode = 2; continue; }
+        if (strcmp(line, "[RESULT]") == 0) { mode = 3; continue; }
+
+        if (mode == 1) {
+            Teacher t{};
+            char* p = line;
+            t.id = atoi(p);
+
+            p = strchr(p, ';'); if (!p) continue; p++;
+            char* p2 = strchr(p, ';'); if (!p2) continue; *p2 = '\0';
+            copyField(t.fio, 21, p);
+
+            p = p2 + 1;
+            p2 = strchr(p, ';'); if (!p2) continue; *p2 = '\0';
+            copyField(t.role, 25, p);
+
+            p = p2 + 1;
+            p2 = strchr(p, ';'); if (!p2) continue; *p2 = '\0';
+            copyField(t.degree, 21, p);
+
+            p = p2 + 1;
+            t.dept = atoi(p);
+
+            foutT.write((char*)&t, sizeof(Teacher));
+        }
+        else if (mode == 2) {
+            Dept d{};
+            char* p = line;
+            d.dept = atoi(p);
+
+            p = strchr(p, ';'); if (!p) continue; p++;
+            copyField(d.name, 36, p);
+
+            foutD.write((char*)&d, sizeof(Dept));
+        }
+    }
+}
+
+void sortTeachersInMemory(const char* tBin, Teacher* arr, int& n) {
+    ifstream fin(tBin, ios::binary);
+    n = 0;
+    while (n < 200 && fin.read((char*)&arr[n], sizeof(Teacher))) {
+        n++;
+    }
+    fin.close();
+
+    for (int i = 0; i < n - 1; i++) {
+        for (int j = 0; j < n - i - 1; j++) {
+            if (arr[j].dept > arr[j + 1].dept) {
+                Teacher tmp = arr[j];
+                arr[j] = arr[j + 1];
+                arr[j + 1] = tmp;
+            }
+        }
+    }
+
+    ofstream fout(tBin, ios::binary | ios::trunc);
+    fout.write((char*)arr, n * sizeof(Teacher));
+}
+
+void sortDeptsExternal(const char* dBin) {
+    ifstream fin(dBin, ios::binary);
+    int n = 0;
+    Dept tmp;
+    while (fin.read((char*)&tmp, sizeof(Dept))) {
+        n++;
+    }
+    fin.close();
+
+    for (int i = 0; i < n - 1; i++) {
+        for (int j = 0; j < n - i - 1; j++) {
+            fstream f(dBin, ios::binary | ios::in | ios::out);
+            Dept a{}, b{};
+            f.seekg(j * sizeof(Dept));
+            f.read((char*)&a, sizeof(Dept));
+            f.read((char*)&b, sizeof(Dept));
+            if (a.dept > b.dept) {
+                f.seekp(j * sizeof(Dept));
+                f.write((char*)&b, sizeof(Dept));
+                f.write((char*)&a, sizeof(Dept));
+            }
+        }
+    }
+}
+
+int mergeByDept(const char* tBin, const char* dBin, const char* m1Bin) {
+    ifstream ft(tBin, ios::binary);
+    ifstream fd(dBin, ios::binary);
+    ofstream fm(m1Bin, ios::binary | ios::trunc);
+
+    Teacher t{};
+    Dept d{};
+    bool hasT = (bool)ft.read((char*)&t, sizeof(Teacher));
+    bool hasD = (bool)fd.read((char*)&d, sizeof(Dept));
+    int count = 0;
+    while (hasT && hasD) {
+        if (t.dept < d.dept) {
+            hasT = (bool)ft.read((char*)&t, sizeof(Teacher));
+        }
+        else if (d.dept < t.dept) {
+            hasD = (bool)fd.read((char*)&d, sizeof(Dept));
+        }
+        else {
+            int code = t.dept;
+            streampos dPos = fd.tellg() - (streamoff)sizeof(Dept);
+
+            while (hasT && t.dept == code) {
+                fd.clear();
+                fd.seekg(dPos);
+                Dept d2{};
+                while (fd.read((char*)&d2, sizeof(Dept)) && d2.dept == code) {
+                    Merged m{};
+                    m.id = t.id;
+                    copyField(m.fio, 21, t.fio);
+                    copyField(m.role, 25, t.role);
+                    copyField(m.degree, 21, t.degree);
+                    copyField(m.deptName, 36, d2.name);
+                    fm.write((char*)&m, sizeof(Merged));
+                    count++;
+                }
+                hasT = (bool)ft.read((char*)&t, sizeof(Teacher));
+            }
+            fd.clear();
+            fd.seekg(dPos);
+            while (fd.read((char*)&d, sizeof(Dept)) && d.dept == code) {}
+            hasD = (bool)fd.read((char*)&d, sizeof(Dept));
+            if (hasD) {
+                fd.seekg(-(streamoff)sizeof(Dept), ios::cur);
+            }
+        }
+    }
+    return count;
+}
+
+void runMenu(const char* m1Bin, const char* m2Bin) {
+    Merged data[200];
+    int n = 0;
+
+    ifstream fin(m1Bin, ios::binary);
+    while (n < 200 && fin.read((char*)&data[n], sizeof(Merged))) {
+        n++;
+    }
+    fin.close();
+
+    cout << "Загружено из M1.bin: " << n << "\n";
+
+    int choice = -1;
+    while (choice != 0) {
+        cout << "\n1. Найти сотрудников с должностью d\n";
+        cout << "2. Количество сотрудников каждой должности\n";
+        cout << "3. Показать всех докторов\n";
+        cout << "4. Сортировать по ФИО\n";
+        cout << "5. Профессора, не являющиеся докторами\n";
+        cout << "6. Перевести ассистента в доценты (если ассистентов > профессоров)\n";
+        cout << "7. Показать все записи\n";
+        cout << "0. Сохранить в M2.bin и выйти\n";
+        cout << "Выбор: ";
+
+        if (!(cin >> choice)) {
+            cin.clear();
+            cin.ignore(10000, '\n');
+            cout << "Ошибка ввода.\n";
+            continue;
+        }
+        cin.ignore(10000, '\n');
+
+        if (choice == 1) {
+            char target[25];
+            cout << "Введите должность d: ";
+            cin.getline(target, 25);
+            int found = 0;
+            for (int i = 0; i < n; i++) {
+                if (_stricmp(data[i].role, target) == 0) {
+                    showMerged(data[i]);
+                    found++;
+                }
+            }
+            if (found == 0) cout << "Совпадений нет.\n";
+        }
+        else if (choice == 2) {
+            if (n == 0) {
+                cout << "Записей нет.\n";
+                continue;
+            }
+            for (int i = 0; i < n; i++) {
+                bool seen = false;
+                for (int k = 0; k < i; k++) {
+                    if (_stricmp(data[k].role, data[i].role) == 0) seen = true;
+                }
+                if (seen) continue;
+                int cnt = 0;
+                for (int j = 0; j < n; j++) {
+                    if (_stricmp(data[j].role, data[i].role) == 0) cnt++;
+                }
+                cout << data[i].role << ": " << cnt << "\n";
+            }
+        }
+        else if (choice == 3) {
+            int found = 0;
+            for (int i = 0; i < n; i++) {
+                if (isDoctor(data[i].degree)) {
+                    showMerged(data[i]);
+                    found++;
+                }
+            }
+            if (found == 0) cout << "Докторов не найдено.\n";
+        }
+        else if (choice == 4) {
+            for (int i = 0; i < n - 1; i++) {
+                for (int j = 0; j < n - i - 1; j++) {
+                    if (strcmp(data[j].fio, data[j + 1].fio) > 0) {
+                        Merged tmp = data[j];
+                        data[j] = data[j + 1];
+                        data[j + 1] = tmp;
+                    }
+                }
+            }
+            for (int i = 0; i < n; i++) showMerged(data[i]);
+        }
+        else if (choice == 5) {
+            int found = 0;
+            for (int i = 0; i < n; i++) {
+                if (_stricmp(data[i].role, "профессор") == 0 && !isDoctor(data[i].degree)) {
+                    showMerged(data[i]);
+                    found++;
+                }
+            }
+            if (found == 0) cout << "Таких профессоров нет.\n";
+        }
+        else if (choice == 6) {
+            int assist = 0, prof = 0, idx = -1;
+            for (int i = 0; i < n; i++) {
+                if (_stricmp(data[i].role, "ассистент") == 0) {
+                    assist++;
+                    if (idx == -1) idx = i;
+                }
+                else if (_stricmp(data[i].role, "профессор") == 0) {
+                    prof++;
+                }
+            }
+            if (assist > prof && idx != -1) {
+                strcpy_s(data[idx].role, "доцент");
+                cout << "Переведён: " << data[idx].fio << "\n";
+            }
+            else {
+                cout << "Условие не выполнено.\n";
+            }
+        }
+        else if (choice == 7) {
+            if (n == 0) cout << "Записей нет.\n";
+            for (int i = 0; i < n; i++) showMerged(data[i]);
+        }
+    }
+
+    ofstream fout(m2Bin, ios::binary | ios::trunc);
+    fout.write((char*)data, n * sizeof(Merged));
+    cout << "Сохранено в " << m2Bin << "\n";
+}
+
+void writeResultToDataTxt(const char* m2Bin, const char* dataTxt, const char* outTxt) {
+    ifstream fin(dataTxt);
+    char lines[500][256];
+    int lineCount = 0;
+
+    while (lineCount < 500 && fin.getline(lines[lineCount], 256)) {
+        if (strcmp(lines[lineCount], "[RESULT]") == 0) break;
+        lineCount++;
+    }
+    fin.close();
+
+    ofstream fout(dataTxt, ios::trunc);
+    for (int i = 0; i < lineCount; i++) {
+        fout << lines[i] << "\n";
+    }
+
+    ofstream ftable(outTxt, ios::trunc);
+    fout << "[RESULT]\n";
+
+    ifstream fbin(m2Bin, ios::binary);
+    Merged m{};
+    int count = 0;
+    while (fbin.read((char*)&m, sizeof(Merged))) {
+        fout << m.id << ";" << m.fio << ";" << m.role << ";" << m.degree << ";" << m.deptName << "\n";
+        ftable << m.id << ";" << m.fio << ";" << m.role << ";" << m.degree << ";" << m.deptName << "\n";
+        showMerged(m);
+        count++;
+    }
+
+    cout << "Записано в [RESULT] и " << outTxt << ": " << count << "\n";
+}
+
+int main() {
+    setlocale(LC_ALL, "Russian");
+
+    buildBinariesFromData("data.txt", "teachers.bin", "departments.bin");
+
+    Teacher teachers[200];
+    int tCount = 0;
+    sortTeachersInMemory("teachers.bin", teachers, tCount);
+    sortDeptsExternal("departments.bin");
+
+    int mergedCount = mergeByDept("teachers.bin", "departments.bin", "M1.bin");
+    cout << "Слияние готово. Записей в M1.bin: " << mergedCount << "\n";
+
+    runMenu("M1.bin", "M2.bin");
+    writeResultToDataTxt("M2.bin", "data.txt", "M2_table.txt");
+
+    return 0;
+}[data.txt](https://github.com/user-attachments/files/36937903/data.txt)
