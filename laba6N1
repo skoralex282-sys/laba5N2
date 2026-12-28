@@ -1,0 +1,71 @@
+#include <iostream>
+#include <vector>
+
+using namespace std;
+
+int main() {
+    setlocale(0, "RU");
+
+    int n = 0;
+
+    
+    while (true) {
+        cout << "Введите количество покупателей n: ";
+        cin >> n;
+
+        if (cin && n > 0) {
+            cin.ignore(1000, '\n');
+            break;
+        }
+
+        cout << "Ошибка! Введите целое положительное число.\n";
+        cin.clear();
+        cin.ignore(1000, '\n');
+    }
+
+    // Ввод времени обслуживания каждого покупателя 
+    vector<double> t(n);
+    cout << "Введите время обслуживания для " << n << " покупателей:\n";
+    for (int i = 0; i < n; i++) {
+        while (true) {
+            cout << "t[" << i + 1 << "]: ";
+            cin >> t[i];
+
+            if (cin && t[i] >= 0) {
+                cin.ignore(1000, '\n');
+                break;
+            }
+
+            cout << "Ошибка! Введите неотрицательное число.\n";
+            cin.clear();
+            cin.ignore(1000, '\n');
+        }
+    }
+
+    
+    vector<double> c(n);
+    double sum = 0.0;
+    double minTime = t[0];
+    int minIndex = 1;
+
+    for (int i = 0; i < n; i++) {
+        sum += t[i];
+        c[i] = sum;
+
+        if (t[i] < minTime) {
+            minTime = t[i];
+            minIndex = i + 1; // номер покупателя с 1
+        }
+    }
+
+    // Вывод результатов
+    cout << "\nВремя пребывания в очереди (покупаткль 1..покупаткль n):\n";
+    for (int i = 0; i < n; i++) {
+        cout << "Покупатель[" << i + 1 << "] = " << c[i] << "\n";
+    }
+
+    cout << "\nСамое малое время обслуживания (" << minTime
+        << ") у покупателя N№" << minIndex << "\n";
+
+    return 0;
+}
