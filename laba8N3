@@ -1,0 +1,76 @@
+#include <iostream>
+#include <cstdio>
+
+using namespace std;
+
+// Структура «Автомобиль»
+struct Car {
+    char model[64];
+    double fuel[3];
+    int maxSpeed;
+    int power;
+};
+
+
+struct Node {
+    Car data;
+    Node* next;
+};
+
+int main() {
+    setlocale(LC_ALL, "Russian");
+
+    FILE* pF;
+    fopen_s(&pF, "Cars.dat", "rb");
+    if (pF == NULL) {
+        printf("Ошибка: файл Cars.dat не найден!\n");
+        system("pause");
+        return 1;
+    }
+
+    int n;
+    fread(&n, sizeof(int), 1, pF);
+
+    Node* head = NULL;
+    Node* tail = NULL;
+
+    for (int i = 0; i < n; i++) {
+        Node* newNode = new Node;
+        fread(&newNode->data, sizeof(Car), 1, pF);
+        newNode->next = NULL;
+
+        if (head == NULL) {
+            head = newNode;
+            tail = newNode;
+        }
+        else {
+            tail->next = newNode;
+            tail = newNode;
+        }
+    }
+    fclose(pF);
+
+    printf("Содержимое файла Cars.dat (из списка):\n");
+    Node* cur = head;
+    int idx = 1;
+    while (cur != NULL) {
+        printf("%d. Модель: %s | Расход (трасса/город/смеш.): %.1f / %.1f / %.1f | Макс. скорость: %d | Мощность: %d\n",
+            idx++,
+            cur->data.model,
+            cur->data.fuel[0],
+            cur->data.fuel[1],
+            cur->data.fuel[2],
+            cur->data.maxSpeed,
+            cur->data.power);
+        cur = cur->next;
+    }
+
+    while (head != NULL) {
+        Node* temp = head;
+        head = head->next;
+        delete temp;
+    }
+
+    system("pause");
+    return 0;
+}
