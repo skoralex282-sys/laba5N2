@@ -1,0 +1,51 @@
+#include <iostream>
+#include <clocale>
+
+using namespace std;
+
+// Поиск максимума через цикл
+double FindMax(const double a[], int n) {
+    double m = a[0];
+    for (int i = 1; i < n; i++) {
+        if (a[i] > m) m = a[i];
+    }
+    return m;
+}
+
+// Поиск максимума через рекурсию
+double FindMax_R(const double a[], int left, int right) {
+    if (left == right) return a[left];
+    int mid = (left + right) / 2;
+    double leftMax = FindMax_R(a, left, mid);
+    double rightMax = FindMax_R(a, mid + 1, right);
+    return (leftMax > rightMax) ? leftMax : rightMax;
+}
+
+int main() {
+    setlocale(LC_ALL, "Russian");
+
+    int n;
+    double a[100];
+
+    cout << "Введите количество элементов (от 1 до 100): ";
+    cin >> n;
+
+    if (cin.fail() || n < 1 || n > 100) {
+        cout << "Ошибка: некорректный размер массива." << endl;
+        return 1;
+    }
+
+    cout << "Введите " << n << " чисел через пробел или Enter: ";
+    for (int i = 0; i < n; i++) {
+        cin >> a[i];
+        if (cin.fail()) {
+            cout << "Ошибка: введено не число." << endl;
+            return 1;
+        }
+    }
+
+    cout << "Максимум (через цикл): " << FindMax(a, n) << endl;
+    cout << "Максимум (через рекурсию): " << FindMax_R(a, 0, n - 1) << endl;
+
+    return 0;
+}
